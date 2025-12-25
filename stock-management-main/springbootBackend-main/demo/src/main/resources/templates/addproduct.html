@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Product - StockApp</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@latest/css/boxicons.min.css">
+    <link rel="stylesheet" href="/css/addproduct.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="header">
+    <div class="header__container">
+        <a href="/index" class="header__logo">StockApp</a>
+        <div class="header__search">
+            <input type="search" placeholder="Search By Product Name" class="header__input" id="searchInput">
+            <i class='bx bx-search header__icon'></i>
+        </div>
+        <div class="header__right">
+            <div class="relative">
+                <img src="/images/profile-img.png" alt="Profile" class="header__img" onclick="toggleDropdown()">
+                <div id="userDropdown" class="dropdown-menu">
+                    <div class="dropdown-item font-bold" th:text="'Logged in as: ' + ${#authentication.principal.username}"></div>
+                    <div class="dropdown-item" th:text="'Role: ' + ${#authentication.principal.role}"></div>
+                    <form action="/logout" method="post" class="dropdown-item">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="logout-button">Logout</button>
+                    </form>
+                </div>
+            </div>
+            <div class="header__toggle">
+                <i class='bx bx-menu' id="header-toggle"></i>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+<main class="dashboard">
+    <div class="page-header">
+        <div class="page-title-container">
+            <div class="page-icon">
+                <i class='bx bx-plus-circle'></i>
+            </div>
+            <div class="page-title-content">
+                <h2>Add New Product</h2>
+                <p class="page-subtitle">Create a new product entry for your inventory</p>
+            </div>
+        </div>
+        <a href="/product" class="back-button">
+            <i class='bx bx-arrow-back'></i>
+            <span>Back to Products</span>
+        </a>
+    </div>
+
+    <div class="form-container">
+        <div class="form-card">
+            <div class="form-header">
+                <h3>Product Information</h3>
+                <p>Fill in the details below to add a new product to your inventory</p>
+            </div>
+
+            <form id="addProductForm" th:action="@{/product/add}" th:object="${product}" method="post" class="product-form">
+                <input type="hidden" name="_csrf" th:value="${_csrf.token}"/>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="productName">
+                            <i class='bx bx-package'></i>
+                            Product Name
+                        </label>
+                        <input type="text" th:field="*{productName}" id="productName" placeholder="Enter product name" required>
+                        <span th:if="${#fields.hasErrors('productName')}" th:errors="*{productName}" class="error-message"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="productCategory">
+                            <i class='bx bx-category'></i>
+                            Category
+                        </label>
+                        <div class="select-wrapper">
+                            <select th:field="*{category.id}" id="productCategory" required>
+                                <option value="">Select a category</option>
+                                <option th:each="category : ${categories}"
+                                        th:value="${category.id}"
+                                        th:text="${category.name}"></option>
+                            </select>
+                            <i class='bx bx-chevron-down select-icon'></i>
+                        </div>
+                        <span th:if="${#fields.hasErrors('category.id')}" th:errors="*{category.id}" class="error-message"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="productQuantity">
+                            <i class='bx bx-box'></i>
+                            Quantity
+                        </label>
+                        <input type="number" th:field="*{quantity}" id="productQuantity" placeholder="Enter quantity" required>
+                        <span th:if="${#fields.hasErrors('quantity')}" th:errors="*{quantity}" class="error-message"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="productPrice">
+                            <i class='bx bx-dollar'></i>
+                            Price
+                        </label>
+                        <input type="number" step="0.01" th:field="*{price}" id="productPrice" placeholder="Enter price" required>
+                        <span th:if="${#fields.hasErrors('price')}" th:errors="*{price}" class="error-message"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="productSupplier">
+                            <i class='bx bx-store'></i>
+                            Supplier
+                        </label>
+                        <div class="select-wrapper">
+                            <select th:field="*{supplier.id}" id="productSupplier">
+                                <option value="">Select a supplier (optional)</option>
+                                <option th:each="supplier : ${suppliers}"
+                                        th:value="${supplier.id}"
+                                        th:text="${supplier.name}"
+                                        th:disabled="${supplier.status == 'INACTIVE'}"></option>
+                            </select>
+                            <i class='bx bx-chevron-down select-icon'></i>
+                        </div>
+                        <span th:if="${#fields.hasErrors('supplier.id')}" th:errors="*{supplier.id}" class="error-message"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="productDate">
+                            <i class='bx bx-calendar'></i>
+                            Date
+                        </label>
+                        <input type="date" th:field="*{date}" id="productDate" required>
+                        <span th:if="${#fields.hasErrors('date')}" th:errors="*{date}" class="error-message"></span>
+                    </div>
+                </div>
+
+                <div class="form-group full-width">
+                    <label for="productImg">
+                        <i class='bx bx-image'></i>
+                        Image URL
+                    </label>
+                    <input type="url" th:field="*{image}" id="productImg" placeholder="Enter image URL (optional)">
+                    <span th:if="${#fields.hasErrors('image')}" th:errors="*{image}" class="error-message"></span>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="window.location.href='/product'">
+                        <i class='bx bx-x'></i>
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        <i class='bx bx-plus'></i>
+                        Add Product
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="help-card">
+            <div class="help-header">
+                <i class='bx bx-help-circle'></i>
+                <h4>Quick Tips</h4>
+            </div>
+            <div class="help-content">
+                <div class="tip-item">
+                    <i class='bx bx-check-circle'></i>
+                    <span>Use descriptive product names for easy identification</span>
+                </div>
+                <div class="tip-item">
+                    <i class='bx bx-check-circle'></i>
+                    <span>Select the appropriate category to organize your inventory</span>
+                </div>
+                <div class="tip-item">
+                    <i class='bx bx-check-circle'></i>
+                    <span>Set accurate quantities to maintain stock levels</span>
+                </div>
+                <div class="tip-item">
+                    <i class='bx bx-check-circle'></i>
+                    <span>Include supplier information for better tracking</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    <p>© 2025 StockApp. All rights reserved.</p>
+</footer>
+
+<script>
+    function toggleDropdown() {
+        document.getElementById('userDropdown').classList.toggle('show');
+    }
+
+    window.onclick = function(event) {
+        if (!event.target.matches('.header__img')) {
+            var dropdowns = document.getElementsByClassName('dropdown-menu');
+            for (var i = 0; i < dropdowns.length; i++) {
+                var openDropdown = dropdowns[i];
+                if (openDropdown.classList.contains('show')) {
+                    openDropdown.classList.remove('show');
+                }
+            }
+        }
+    };
+
+    const toggle = document.getElementById('header-toggle');
+    const navbar = document.getElementById('navbar');
+    if (toggle && navbar) {
+        toggle.addEventListener('click', () => {
+            navbar.classList.toggle('show-menu');
+        });
+    }
+
+    // Form validation and enhancement
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('addProductForm');
+        const inputs = form.querySelectorAll('input, select');
+
+        // Add focus effects
+        inputs.forEach(input => {
+            input.addEventListener('focus', function() {
+                this.parentElement.classList.add('focused');
+            });
+
+            input.addEventListener('blur', function() {
+                this.parentElement.classList.remove('focused');
+                if (this.value) {
+                    this.parentElement.classList.add('filled');
+                } else {
+                    this.parentElement.classList.remove('filled');
+                }
+            });
+
+            // Check if input is pre-filled
+            if (input.value) {
+                input.parentElement.classList.add('filled');
+            }
+        });
+
+        // Set today's date as default
+        const dateInput = document.getElementById('productDate');
+        if (!dateInput.value) {
+            const today = new Date().toISOString().split('T')[0];
+            dateInput.value = today;
+        }
+    });
+</script>
+</body>
+</html>

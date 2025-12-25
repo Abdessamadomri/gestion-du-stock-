@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@latest/css/boxicons.min.css">
+    <link rel="stylesheet" href="/css/makewithdrawal.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <title>Withdrawal - StockApp</title>
+</head>
+<body>
+<!--========== HEADER ==========-->
+<header class="header">
+    <div class="header__container">
+        <a href="/index" class="header__logo">StockApp</a>
+        <div class="header__search">
+            <input type="search" placeholder="Search" class="header__input">
+            <i class='bx bx-search header__icon'></i>
+        </div>
+        <div class="header__right">
+            <div class="relative">
+                <img src="/images/profile-img.png" alt="Profile" class="header__img" onclick="toggleDropdown()">
+                <div id="userDropdown" class="dropdown-menu">
+                    <div class="dropdown-item font-bold" th:text="'Logged in as: ' + ${#authentication.principal.username}"></div>
+                    <div class="dropdown-item" th:text="'Role: ' + ${#authentication.principal.role}"></div>
+                    <form action="/logout" method="post" class="dropdown-item">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="logout-button">Logout</button>
+                    </form>
+                </div>
+            </div>
+            <div class="header__toggle">
+                <i class='bx bx-menu' id="header-toggle"></i>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!--========== NAV ==========-->
+<div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+<!--========== CONTENTS ==========-->
+<main>
+    <div class="withdrawal-container">
+        <div class="page-header">
+            <div class="page-title">
+                <div class="page-icon">
+                    <i class='bx bx-package'></i>
+                </div>
+                <div>
+                    <h1>Create Withdrawal</h1>
+                    <p>Process product withdrawals with detailed tracking</p>
+                </div>
+            </div>
+            <a href="/product" class="btn-back">
+                <i class='bx bx-arrow-back'></i>
+                Back to Products
+            </a>
+        </div>
+
+        <div th:if="${errorMessage}" class="alert alert-error">
+            <i class='bx bx-error'></i>
+            <p th:text="${errorMessage}"></p>
+        </div>
+
+        <form id="withdrawalForm" th:action="@{/product/withdrawal}" method="post" th:object="${withdrawalForm}" onsubmit="return validateForm()" class="withdrawal-form">
+            <input type="hidden" name="_csrf" th:value="${_csrf.token}"/>
+
+            <!-- Form Controls Section -->
+            <div class="form-section">
+                <h3>
+                    <i class='bx bx-filter'></i>
+                    Filter & Settings
+                </h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="categoryFilter">
+                            <i class='bx bx-category'></i>
+                            Filter by Category
+                        </label>
+                        <select id="categoryFilter" name="categoryId">
+                            <option value="">All Categories</option>
+                            <option th:each="category : ${categories}"
+                                    th:value="${category.id}"
+                                    th:text="${category.name}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="transactionReason">
+                            <i class='bx bx-note'></i>
+                            Withdrawal Reason
+                        </label>
+                        <input type="text" id="transactionReason" th:field="*{transactionReason}" placeholder="e.g., Sale, Damaged, Return" required />
+                        <span th:if="${#fields.hasErrors('transactionReason')}" th:errors="*{transactionReason}" class="field-error"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Destinataire Section -->
+            <div class="form-section">
+                <h3>
+                    <i class='bx bx-user'></i>
+                    Recipient Information
+                </h3>
+                <div class="destinataire-options">
+                    <div class="radio-group">
+                        <label class="radio-option">
+                            <input type="radio" id="existingDestinataire" name="destinataireOption" value="existing" onchange="toggleDestinataireFields()" checked>
+                            <span class="radio-custom"></span>
+                            <div class="radio-content">
+                                <span class="radio-title">Select Existing</span>
+                                <span class="radio-desc">Choose from existing recipients</span>
+                            </div>
+                        </label>
+                        <label class="radio-option">
+                            <input type="radio" id="newDestinataire" name="destinataireOption" value="new" onchange="toggleDestinataireFields()">
+                            <span class="radio-custom"></span>
+                            <div class="radio-content">
+                                <span class="radio-title">Create New</span>
+                                <span class="radio-desc">Add a new Recipient</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="destinataire-fields">
+                    <div class="form-group" id="existingDestinataireField">
+                        <label for="destinataireId">
+                            <i class='bx bx-user-check'></i>
+                            Select Recipient
+                        </label>
+                        <select id="destinataireId" name="destinataireId">
+                            <option value="">Choose an existing Recipient</option>
+                            <option th:each="destinataire : ${destinataires}"
+                                    th:value="${destinataire.id}"
+                                    th:text="${destinataire.name}"></option>
+                        </select>
+                    </div>
+
+                    <div id="newDestinataireFields" class="new-destinataire-grid">
+                        <div class="form-group">
+                            <label for="newDestinataireName">
+                                <i class='bx bx-user-plus'></i>
+                                Recipient Name
+                            </label>
+                            <input type="text" id="newDestinataireName" th:field="*{newDestinataireName}" placeholder="Enter recipient name" />
+                        </div>
+                        <div class="form-group">
+                            <label for="newDestinataireEmail">
+                                <i class='bx bx-envelope'></i>
+                                Email (Optional)
+                            </label>
+                            <input type="email" id="newDestinataireEmail" name="newDestinataireEmail" placeholder="Enter email address" />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="newDestinataireAddress">
+                                <i class='bx bx-map'></i>
+                                Address (Optional)
+                            </label>
+                            <input type="text" id="newDestinataireAddress" name="newDestinataireAddress" placeholder="Enter full address" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Selection Section -->
+            <div class="form-section">
+                <h3>
+                    <i class='bx bx-package'></i>
+                    Product Selection
+                </h3>
+                <div class="table-container">
+                    <table class="products-table" id="productTable">
+                        <thead>
+                        <tr>
+                            <th>
+                                <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                            </th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Available</th>
+                            <th>Unit Price</th>
+                            <th>Withdraw Qty</th>
+                            <th>Total</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="product, iterStat : ${products}" th:class="${product.category?.id}" class="product-row">
+                            <td>
+                                <input type="checkbox" th:name="'productIds[' + ${iterStat.index} + ']'" th:value="${product.id}" class="product-checkbox" />
+                            </td>
+                            <td>
+                                <div class="product-info">
+                                    <span class="product-name" th:text="${product.productName}"></span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="category-badge" th:text="${product.category?.name} ?: 'N/A'"></span>
+                            </td>
+                            <td>
+                                <span class="quantity-badge" th:text="${product.quantity}"></span>
+                            </td>
+                            <td>
+                                <span class="price" th:text="'$' + ${product.price}"></span>
+                            </td>
+                            <td>
+                                <input type="number" th:name="'quantities[' + ${iterStat.index} + ']'" min="0" th:max="${product.quantity}" class="quantity-input" value="0" />
+                            </td>
+                            <td>
+                                <span class="product-total">$0.00</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Summary Section -->
+            <div class="form-section">
+                <div class="withdrawal-summary">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <i class='bx bx-calculator'></i>
+                        </div>
+                        <div class="summary-content">
+                            <h4>Total Withdrawal Value</h4>
+                            <p class="total-amount">$<span id="totalPrice">0.00</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Section -->
+            <div class="form-actions">
+                <button type="button" class="btn-secondary" id="resetFormBtn">
+                    <i class='bx bx-reset'></i>
+                    Reset Form
+                </button>
+                <button type="submit" class="btn-primary">
+                    <i class='bx bx-check'></i>
+                    Process Withdrawal
+                </button>
+            </div>
+        </form>
+
+        <div class="modal reset-modal" id="resetModal" style="display: none;">
+            <div class="modal__content">
+                <div class="modal__header">
+                    <h2 class="modal__title">Reset Confirmation</h2>
+                    <button class="modal__close" onclick="closeModal()">×</button>
+                </div>
+                <div class="modal__body">
+
+                    <h4 class="reset-modal__title">Reset Form Data?</h4>
+
+                </div>
+                <div class="modal__footer">
+                    <button class="modal__button modal__cancel" onclick="closeModal()">
+                        Cancel
+                    </button>
+                    <button class="modal__button modal__confirm" onclick="confirmReset()">
+                        Reset Form
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!--========== FOOTER ==========-->
+<footer class="footer">
+    <p>© 2025 StockApp. All rights reserved.</p>
+</footer>
+
+<!--========== MAIN JS ==========-->
+<script src="/js/main.js"></script>
+<script>
+    function toggleDropdown() {
+        const dropdown = document.getElementById('userDropdown');
+        dropdown.classList.toggle('show');
+    }
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', function(event) {
+        const dropdown = document.getElementById('userDropdown');
+        const profileImg = document.querySelector('.header__img');
+        if (!dropdown.contains(event.target) && !profileImg.contains(event.target)) {
+            dropdown.classList.remove('show');
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const categoryFilter = document.getElementById('categoryFilter');
+        const productTable = document.getElementById('productTable');
+        const totalPriceSpan = document.getElementById('totalPrice');
+        const resetFormBtn = document.getElementById('resetFormBtn');
+        const resetModal = document.getElementById('resetModal');
+        let totalPrice = 0;
+
+        if (productTable) {
+            window.toggleDestinataireFields = function() {
+                const existingOption = document.getElementById('existingDestinataire').checked;
+                document.getElementById('existingDestinataireField').style.display = existingOption ? 'block' : 'none';
+                document.getElementById('newDestinataireFields').style.display = existingOption ? 'none' : 'grid';
+                if (existingOption) {
+                    document.getElementById('newDestinataireName').value = '';
+                    document.getElementById('newDestinataireEmail').value = '';
+                    document.getElementById('newDestinataireAddress').value = '';
+                } else {
+                    document.getElementById('destinataireId').value = '';
+                }
+            };
+
+            window.toggleSelectAll = function() {
+                const selectAllCheckbox = document.getElementById('selectAll');
+                const productCheckboxes = document.querySelectorAll('.product-checkbox');
+
+                productCheckboxes.forEach(checkbox => {
+                    if (checkbox.closest('tr').style.display !== 'none') {
+                        checkbox.checked = selectAllCheckbox.checked;
+                        const quantityInput = checkbox.closest('tr').querySelector('.quantity-input');
+                        if (!selectAllCheckbox.checked) {
+                            quantityInput.value = '0';
+                        }
+                        updateProductTotal(checkbox.closest('tr'));
+                    }
+                });
+            };
+
+            window.resetForm = function() {
+                openModal();
+            };
+
+            window.openModal = function() {
+                resetModal.style.display = 'flex';
+            };
+
+            window.closeModal = function() {
+                resetModal.style.display = 'none';
+            };
+
+            window.confirmReset = function() {
+                document.getElementById('withdrawalForm').reset();
+                document.querySelectorAll('.product-checkbox').forEach(cb => cb.checked = false);
+                document.querySelectorAll('.quantity-input').forEach(input => input.value = '0');
+                document.querySelectorAll('.product-total').forEach(total => total.textContent = '$0.00');
+                document.getElementById('selectAll').checked = false;
+                totalPriceSpan.textContent = '0.00';
+                toggleDestinataireFields();
+                closeModal();
+            };
+
+            resetFormBtn.addEventListener('click', resetForm);
+
+            // Close modal when clicking outside
+            window.addEventListener('click', (event) => {
+                if (event.target === resetModal) {
+                    closeModal();
+                }
+            });
+
+            toggleDestinataireFields();
+
+            categoryFilter.addEventListener('change', function() {
+                const selectedCategory = this.value;
+                const rows = productTable.querySelectorAll('tbody tr');
+                rows.forEach(row => {
+                    const rowCategory = row.className.replace('product-row', '').trim();
+                    if (!selectedCategory || rowCategory === selectedCategory) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                        // Uncheck hidden products
+                        const checkbox = row.querySelector('.product-checkbox');
+                        if (checkbox && checkbox.checked) {
+                            checkbox.checked = false;
+                            row.querySelector('.quantity-input').value = '0';
+                            updateProductTotal(row);
+                        }
+                    }
+                });
+                // Update select all checkbox state
+                updateSelectAllState();
+            });
+
+            function updateSelectAllState() {
+                const visibleCheckboxes = Array.from(document.querySelectorAll('.product-checkbox')).filter(cb =>
+                    cb.closest('tr').style.display !== 'none'
+                );
+                const checkedVisibleCheckboxes = visibleCheckboxes.filter(cb => cb.checked);
+                const selectAllCheckbox = document.getElementById('selectAll');
+
+                if (visibleCheckboxes.length === 0) {
+                    selectAllCheckbox.indeterminate = false;
+                    selectAllCheckbox.checked = false;
+                } else if (checkedVisibleCheckboxes.length === visibleCheckboxes.length) {
+                    selectAllCheckbox.indeterminate = false;
+                    selectAllCheckbox.checked = true;
+                } else if (checkedVisibleCheckboxes.length > 0) {
+                    selectAllCheckbox.indeterminate = true;
+                } else {
+                    selectAllCheckbox.indeterminate = false;
+                    selectAllCheckbox.checked = false;
+                }
+            }
+
+            const checkboxes = productTable.querySelectorAll('.product-checkbox');
+            if (checkboxes) {
+                checkboxes.forEach(checkbox => {
+                    checkbox.addEventListener('change', function() {
+                        const quantityInput = this.closest('tr').querySelector('.quantity-input');
+                        if (!quantityInput) {
+                            console.error(`No quantity input found for product ${this.value}`);
+                            return;
+                        }
+                        if (!this.checked) {
+                            quantityInput.value = '0';
+                            updateProductTotal(this.closest('tr'));
+                        }
+                        updateSelectAllState();
+                    });
+                });
+            }
+
+            const quantityInputs = productTable.querySelectorAll('.quantity-input');
+            if (quantityInputs) {
+                quantityInputs.forEach(input => {
+                    input.addEventListener('input', function() {
+                        updateProductTotal(this.closest('tr'));
+                        // Auto-check checkbox if quantity > 0
+                        const checkbox = this.closest('tr').querySelector('.product-checkbox');
+                        if (parseInt(this.value) > 0 && !checkbox.checked) {
+                            checkbox.checked = true;
+                            updateSelectAllState();
+                        } else if (parseInt(this.value) === 0 && checkbox.checked) {
+                            checkbox.checked = false;
+                            updateSelectAllState();
+                        }
+                    });
+                });
+            }
+
+            function updateProductTotal(row) {
+                const quantityInput = row.querySelector('.quantity-input');
+                if (!quantityInput) {
+                    console.error(`No quantity input found in row`);
+                    return;
+                }
+                const priceText = row.cells[4].textContent.replace('$', '');
+                const price = parseFloat(priceText);
+                const quantity = parseInt(quantityInput.value) || 0;
+                const total = (price * quantity).toFixed(2);
+                row.querySelector('.product-total').textContent = '$' + total;
+
+                totalPrice = 0;
+                productTable.querySelectorAll('.product-total').forEach(totalCell => {
+                    const cellValue = totalCell.textContent.replace('$', '');
+                    totalPrice += parseFloat(cellValue) || 0;
+                });
+                totalPriceSpan.textContent = totalPrice.toFixed(2);
+            }
+
+            window.validateForm = function() {
+                const form = document.getElementById('withdrawalForm');
+                const checkboxes = productTable.querySelectorAll('.product-checkbox:checked');
+                const existingOption = document.getElementById('existingDestinataire').checked;
+                const destinataireId = document.getElementById('destinataireId').value;
+                const newDestinataireName = document.getElementById('newDestinataireName').value.trim();
+
+                if (checkboxes.length === 0) {
+                    alert('Please select at least one product.');
+                    return false;
+                }
+
+                if (existingOption && destinataireId === '') {
+                    alert('Please select an existing Destinataire.');
+                    return false;
+                }
+
+                if (!existingOption && newDestinataireName === '') {
+                    alert('Please enter a Destinataire name.');
+                    return false;
+                }
+
+                let hasValidQuantity = false;
+                form.querySelectorAll('.quantity-input').forEach(input => {
+                    if (!input.closest('tr').querySelector('.product-checkbox:checked')) {
+                        input.value = '0';
+                    }
+                });
+
+                checkboxes.forEach((checkbox) => {
+                    const quantityInput = checkbox.closest('tr').querySelector('.quantity-input');
+                    if (!quantityInput) {
+                        console.error(`No quantity input found for product ${checkbox.value}`);
+                        return;
+                    }
+                    const quantity = parseInt(quantityInput.value) || 0;
+                    if (quantity > 0) {
+                        hasValidQuantity = true;
+                    }
+                });
+
+                if (!hasValidQuantity) {
+                    alert('Please enter a valid quantity (greater than 0) for at least one selected product.');
+                    return false;
+                }
+
+                // Show loading state
+                const submitBtn = form.querySelector('button[type="submit"]');
+                submitBtn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Processing...';
+                submitBtn.disabled = true;
+
+                return true;
+            };
+        } else {
+            console.warn('Product table not found');
+        }
+    });
+</script>
+</body>
+</html>

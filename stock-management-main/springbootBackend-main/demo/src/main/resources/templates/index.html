@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@latest/css/boxicons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <title>Dashboard - StockApp</title>
+</head>
+<body>
+<header class="header">
+    <div class="header__container">
+        <a href="/index" class="header__logo">StockApp</a>
+        <div class="header__search">
+            <input type="search" placeholder="Search" class="header__input">
+            <i class='bx bx-search header__icon'></i>
+        </div>
+        <div class="header__right">
+            <div class="relative">
+                <img src="/images/profile-img.png" alt="Profile" class="header__img" onclick="toggleDropdown()">
+                <div id="userDropdown" class="dropdown-menu">
+                    <div class="dropdown-item font-bold" th:text="'Logged in as: ' + ${#authentication.principal.username}"></div>
+                    <div class="dropdown-item" th:text="'Role: ' + ${#authentication.principal.role}"></div>
+                    <form action="/logout" method="post" class="dropdown-item">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="logout-button">Logout</button>
+                    </form>
+                </div>
+            </div>
+            <div class="header__toggle">
+                <i class='bx bx-menu' id="header-toggle"></i>
+            </div>
+        </div>
+    </div>
+</header>
+<div th:replace="~{fragments/sidebar :: sidebar}"></div>
+<main>
+    <div class="dashboard">
+        <h2>Dashboard</h2>
+        <div th:if="${errorMessage}" class="error">
+            <p th:text="${errorMessage}"></p>
+        </div>
+        <div class="summary-cards">
+            <div class="card">
+                <div class="icon-container">
+                    <span>📦</span>
+                </div>
+                <div class="card-content">
+                    <h3>Total Products</h3>
+                    <p th:text="${totalProducts}"></p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="icon-container">
+                    <span>💰</span>
+                </div>
+                <div class="card-content">
+                    <h3>Total Stock Value</h3>
+                    <p th:text="'$' + ${#numbers.formatDecimal(totalStockValue, 1, 2)}"></p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="icon-container">
+                    <span>⚠️</span>
+                </div>
+                <div class="card-content">
+                    <h3>Low Stock Alerts</h3>
+                    <p th:text="${lowStockCount}"></p>
+                </div>
+            </div>
+            <div class="card" sec:authorize="hasRole('ROLE_ADMIN')">
+                <div class="icon-container">
+                    <span>📜</span>
+                </div>
+                <div class="card-content">
+                    <h3>Recent Transactions</h3>
+                    <p th:text="${recentTransactions != null} ? ${recentTransactions.size()} : 0">0</p>
+                </div>
+            </div>
+        </div>
+        <div class="main-content">
+            <div class="products-table-container">
+                <h3>Products</h3>
+                <table class="products-table">
+                    <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Quantity</th>
+                        <th>Price</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="product : ${products}" th:class="${product.quantity != null and product.quantity < 10} ? 'low-stock'">
+                        <td th:text="${product.productName} ?: 'N/A'"></td>
+                        <td th:text="${product.category?.name} ?: 'N/A'"></td>
+                        <td th:text="${product.quantity} ?: '0'"></td>
+                        <td th:text="${product.price != null ? '$' + #numbers.formatDecimal(product.price, 1, 2) : '$0.00'}"></td>
+                    </tr>
+                    <tr th:if="${products.isEmpty()}">
+                        <td colspan="4">No products available</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="chart-container">
+                <h3>Stock by Product</h3>
+                <div class="chart-content">
+                    <canvas id="stockChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="trans" sec:authorize="hasRole('ROLE_ADMIN')">
+            <h3>Recent Transactions</h3>
+            <table class="transactions-table">
+                <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th>Quantity Changed</th>
+                    <th>Reason</th>
+                    <th>Date</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="transaction : ${recentTransactions}">
+                    <td th:text="${transaction.productName} ?: 'N/A'"></td>
+                    <td th:text="${transaction.transactionType} ?: 'N/A'"></td>
+                    <td th:text="${transaction.quantityChanged} ?: '0'"></td>
+                    <td th:text="${transaction.reason} ?: 'N/A'"></td>
+                    <td th:text="${transaction.transactionDate != null ? #temporals.format(transaction.transactionDate, 'yyyy-MM-dd HH:mm') : 'N/A'}"></td>
+                </tr>
+                <tr th:if="${recentTransactions == null or recentTransactions.isEmpty()}">
+                    <td colspan="5">No recent transactions</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+<footer class="footer">
+    <p>© 2025 StockApp. All rights reserved.</p>
+</footer>
+<script src="/js/main.js"></script>
+<script>
+    function toggleDropdown() {
+        const dropdown = document.getElementById('userDropdown');
+        dropdown.classList.toggle('show');
+    }
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', function(event) {
+        const dropdown = document.getElementById('userDropdown');
+        const profileImg = document.querySelector('.header__img');
+        if (!dropdown.contains(event.target) && !profileImg.contains(event.target)) {
+            dropdown.classList.remove('show');
+        }
+    });
+</script>
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function() {
+        let products = /*[[${products}]]*/ [];
+        try {
+            products = products.map(product => ({
+                productName: product.productName || 'Unnamed Product',
+                quantity: product.quantity || 0
+            }));
+        } catch (e) {
+            console.error('Error processing products data:', e);
+            products = [];
+        }
+        const productData = products.reduce((acc, product) => {
+            const productName = product.productName;
+            acc[productName] = (acc[productName] || 0) + product.quantity;
+            return acc;
+        }, {});
+        const labels = Object.keys(productData);
+        const data = Object.values(productData);
+        const ctx = document.getElementById('stockChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Total Quantity',
+                    data: data,
+                    backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--chart-bar-color').trim(),
+                    borderColor: '#468c8a', // Matches --blue for borders
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Quantity' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Product' },
+                        ticks: {
+                            autoSkip: false,
+                            maxRotation: 45,
+                            minRotation: 45
+                        }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    title: { display: false }
+                },
+                barPercentage: labels.length > 10 ? 0.4 : 0.8, // Narrower bars for many products
+                categoryPercentage: labels.length > 10 ? 0.5 : 0.9
+            }
+        });
+    });
+</script>
+</body>
+</html>
